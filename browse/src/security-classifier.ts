@@ -102,6 +102,11 @@ export interface ClassifierStatus {
   deberta?: 'ok' | 'degraded' | 'off'; // only present when ensemble enabled
 }
 
+export function isClassifierInactive(cs: ClassifierStatus): boolean {
+  return cs.testsavant === 'off' && cs.transcript === 'off'
+    && (!cs.deberta || cs.deberta === 'off');
+}
+
 export function getClassifierStatus(): ClassifierStatus {
   const testsavant =
     testsavantState === 'loaded' ? 'ok' :
@@ -461,10 +466,15 @@ export async function checkTranscript(params: {
     // because the CLI doesn't accept that shorthand. Using the alias keeps
     // us on the latest Haiku as models roll forward.
     const p = spawn('claude', [
-      '-p', prompt,
+      '-p',
       '--model', 'haiku',
       '--output-format', 'json',
-    ], { stdio: ['ignore', 'pipe', 'pipe'] });
+    ], {
+      stdio: ['pipe', 'pipe', 'pipe'],
+      env: { PATH: process.env.PATH, HOME: process.env.HOME, ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY },
+    });
+    p.stdin.write(prompt);
+    p.stdin.end();
 
     let stdout = '';
     let done = false;
